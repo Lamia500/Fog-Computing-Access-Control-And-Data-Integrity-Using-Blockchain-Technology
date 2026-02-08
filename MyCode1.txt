@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.12;
+
+contract SimpleLease {
+    string public name;
+    string public symbol;
+    uint8 public decimals;
+    uint256 public totalSupply;
+
+    mapping(address => uint256) public balances;
+    mapping(address => mapping(address => uint256)) public allowed;
+    mapping(address => mapping(address => uint256)) public accessKeys;
+
+    uint256 private nonce;
+
+    event Transfer(address indexed _from, address indexed _to, uint256 _value);
+    event Approval(address indexed _owner, address indexed _spender, uint256 _value);
+    event GenerateKey(address indexed _from, address indexed _to, uint256 _accessKey);
+
+    constructor() {
+        name = "BLToken";
+        symbol = "BLTK";
+        decimals = 2;
+        totalSupply = 1000000000 * 10 ** decimals;
+        balances[msg.sender] = totalSupply;
+    }
+
+    function transfer(address _to, uint256 _value) public returns (bool) {
+        require(_to != address(0), "Invalid address");
+        require(_value <= balances[msg.sender], "Insufficient balance");
+        require(balances[_to] + _value > balances[_to], "Overflow detected");
+
+        balances[msg.sender] -= _value;
+        balances[_to] += _value;
+
+        emit Transfer(msg.sender, _to, _value);
+        return true;
+    }
+
+    function approve(address _spender, uint256 _value) public returns (bool) {
+        require(_spender != address(0), "Invalid address");
+
+        allowed[msg.sender][_spender] = _value;
+
+        emit Approval(msg.sender, _spender, _value);
+        return true;
+    }
+
+    function transferFrom(address _from, address _to, uint256 _value) public returns (bool) {
+        require(_from != address(0), "Invalid address");
+        require(_to != address(0), "Invalid address");
+        require(_value <= balances[_from], "Insufficient balance");
+        require(_value <= allowed[_from][msg.sender], "Allowance exceeded");
+        require(balances[_to] + _value > balances[_to], "Overflow detected");
+
+        balances[_from] -= _value;
+        balances[_to] += _value;
+        allowed[_from][msg.sender] -= _value;
+
+        uint256 accessKey = generateKey(_to);
+        accessKeys[_from][_to] = accessKey;
+
+        emit Transfer(_from, _to, _value);
+        emit GenerateKey(_from, _to, accessKey);
+
+        return true;
+    }
+
+    function generateKey(address _to) private returns (uint256) {
+        uint256 random = uint256(keccak256(abi.encodePacked(block.timestamp, _to, nonce)));
+        nonce++;
+        return random;
+    }
+}
